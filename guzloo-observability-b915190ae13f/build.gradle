@@ -1,0 +1,106 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.4.0'
+    id 'io.spring.dependency-management' version '1.1.6'
+    id 'com.google.cloud.tools.jib' version '3.4.0'
+}
+
+group = 'com.guzloo'
+version = '0.0.3-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+    agent
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+
+
+
+    implementation 'javax.xml.bind:jaxb-api:2.3.1'
+    implementation 'com.sun.xml.bind:jaxb-core:2.3.0.1'
+    implementation 'com.sun.xml.bind:jaxb-impl:2.3.2'
+    implementation "com.amazonaws:aws-java-sdk-s3:1.12.541"
+    implementation "org.springframework.cloud:spring-cloud-starter-aws:2.2.6.RELEASE"
+    agent 'io.opentelemetry.javaagent:opentelemetry-javaagent:1.32.0'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+tasks.named("bootBuildImage") {
+    builder = "paketobuildpacks/builder-jammy-base:latest"
+}
+
+
+task copyAgent(type: Copy) {
+    from configurations.agent {
+        rename "opentelemetry-javaagent-.*\\.jar", "opentelemetry-javaagent.jar"
+
+    }
+    into layout.buildDirectory.dir("agent")
+}
+
+//task testing(type:Copy){
+//	from ('build/agent/')
+//	include 'opentelemetry-javaagent-1.32.0.jar'
+//	destinationDir file('build/agent/')
+//	rename 'opentelemetry-javaagent-1.32.0.jar', "opentelemetry-javaagent.jar"
+//}
+
+
+// Generate jar file in application
+bootJar {
+    dependsOn copyAgent
+    archiveFileName = "app.jar"
+}
+
+jib {
+
+    to {
+        image = 'suman8521/observability:V02'
+    }
+
+    extraDirectories {
+        paths {
+            // Specify the directory containing the agent
+            path {
+                from = layout.buildDirectory.dir("agent")
+                into = '/otelagent'
+            }
+        }
+    }
+    container {
+        // Define JVM flags for the container
+        jvmFlags = [
+                 '-javaagent:/otelagent/opentelemetry-javaagent.jar'
+//                "build/agent/opentelemetry-javaagent.jar"
+        ]
+    }
+}
+
+
+tasks.named('jibDockerBuild').configure {
+    dependsOn copyAgent
+}

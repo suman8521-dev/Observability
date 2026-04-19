@@ -1,0 +1,23 @@
+server:
+  port: 8089
+spring:
+  servlet:
+    multipart:
+      max-file-size: 1000MB    # Maximum file size for a single file
+      max-request-size: 1000MB # Maximum request size (total for all files and data)
+
+
+aws:
+  s3:
+    bucket-name: uploadimageapp
+    region: ap-south-1
+  credentials:
+    access-key:
+    secret-key:
+
+
+
+
+### java -javaagent:opentelemetry-javaagent.jar -jar build/libs/app.jar
+##
+###java -javaagent:opentelemetry-javaagent.jar -Dotel.traces.exporter=logging -Dotel.metrics.exporter=none -Dotel.logs.exporter=logging -jar build/libs/app.jar
